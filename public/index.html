@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src https://www.googleapis.com https://api.apify.com https://graph.instagram.com; base-uri 'none'; form-action 'none'">
+<title>Sorteos HollowCraft</title>
+<link rel="icon" type="image/png" href="icono.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..125,400..900&family=Staatliches&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-view="setup">
+<header class="top">
+  <div class="brand"><img src="hannya.png" alt="" width="826" height="1000"><h1>Sorteos HollowCraft</h1></div>
+  <button id="openKeys" class="quiet" type="button">Conexiones</button>
+  <button id="edit" class="quiet" type="button">Cambiar configuración</button>
+</header>
+<main>
+  <section class="posts" aria-labelledby="h-posts">
+    <h2 id="h-posts">Posts</h2>
+    <div id="rows"></div>
+    <div class="actions">
+      <button id="load" class="primary" type="button">Leer comentarios</button>
+      <label class="inline">Máximo por post <input id="limit" type="number" min="1" max="20000" value="1000"></label>
+      <button id="demo" class="quiet" type="button">Probar con datos de ejemplo</button>
+    </div>
+    <p id="notice" class="notice" role="status" hidden></p>
+  </section>
+
+  <div class="work">
+    <form id="rules" class="rules" aria-labelledby="h-rules">
+      <h2 id="h-rules">Reglas</h2>
+      <label class="field">Personas etiquetadas, como mínimo
+        <input name="mentions" type="number" min="0" max="50" value="0"></label>
+      <label class="check"><input name="follow" type="checkbox"> Tiene que seguirme</label>
+      <div id="followBox" class="follow" hidden>
+        <p>Al salir ganador podrás abrir su perfil y confirmarlo. Si subes tu lista de seguidores, el filtro es automático.</p>
+        <div id="followLists"></div>
+      </div>
+      <label class="check"><input name="onePerPerson" type="checkbox" checked> Una participación por persona</label>
+      <label class="check"><input name="replies" type="checkbox"> Contar también las respuestas</label>
+      <label class="field">Debe incluir alguna de estas palabras
+        <input name="words" type="text" placeholder="dragón, #sorteo"></label>
+      <label class="field">Comentado antes de
+        <input name="until" type="datetime-local"></label>
+      <label class="field">Cuentas que no participan
+        <input name="exclude" type="text" placeholder="@tucuenta, @colaborador"></label>
+    </form>
+
+    <div class="results">
+      <section class="draw" aria-labelledby="h-draw">
+        <h2 id="h-draw" class="sr">Sorteo</h2>
+        <div class="ready">
+          <div><p class="count"><b id="readyCount">0</b> <span id="readyLabel"></span></p><p id="readyWhy" class="empty"></p></div>
+          <div class="actions"><button id="back" class="quiet" type="button">Volver al ganador</button>
+            <button id="prepare" class="primary big" type="button">Preparar sorteo</button></div>
+        </div>
+        <div class="mask" aria-hidden="true"><img src="hannya.png" alt="" width="826" height="1000"></div>
+        <div class="summary"><h3>Reglas del sorteo</h3><ul id="summary"></ul></div>
+        <div id="ticket" class="ticket">
+          <div class="stub"><strong id="poolCount">0</strong><span id="poolLabel">participaciones</span></div>
+          <div class="body" id="ticketBody" aria-live="polite"></div>
+        </div>
+        <div id="funnel" class="funnel"></div>
+      </section>
+
+      <section class="extra" aria-labelledby="h-topics">
+        <div class="head"><h2 id="h-topics">Lo más pedido</h2>
+          <label class="inline setup-only">Contar <select id="topicScope">
+            <option value="valid">comentarios que cumplen las reglas</option>
+            <option value="all">todos los comentarios</option></select></label></div>
+        <div id="topics"></div>
+      </section>
+
+      <section class="extra" aria-labelledby="h-list">
+        <div class="head"><h2 id="h-list">Comentarios</h2>
+          <div class="filters"><input id="search" type="search" placeholder="Buscar usuario o texto" aria-label="Buscar usuario o texto">
+          <select id="show" aria-label="Qué comentarios mostrar"><option value="all">Todos</option><option value="ok">Válidos</option><option value="no">Descartados</option></select></div></div>
+        <div id="list"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<dialog id="keys" aria-labelledby="h-keys">
+  <form method="dialog" id="keysForm" autocomplete="off">
+    <h2 id="h-keys">Conexiones</h2>
+    <p>Las claves se guardan solo en este navegador. No las pongas en un ordenador que no sea tuyo.</p>
+    <label class="field"><span>YouTube <em data-state="youtube"></em></span>
+      <input type="password" name="youtube" autocomplete="off">
+      <small>Gratis. En <a href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener">Google Cloud</a> activa «YouTube Data API v3» y crea una clave de API en Credenciales.</small></label>
+    <label class="field"><span>Apify, para TikTok e Instagram <em data-state="apify"></em></span>
+      <input type="password" name="apify" autocomplete="off">
+      <small>Servicio externo que cobra por comentario leído e incluye crédito gratis al mes. Copia tu token en <a href="https://console.apify.com/settings/integrations" target="_blank" rel="noopener">Settings → API &amp; Integrations</a>.</small></label>
+    <label class="field"><span>Instagram oficial, opcional <em data-state="instagram"></em></span>
+      <input type="password" name="instagram" autocomplete="off">
+      <small>Gratis para posts de tu cuenta profesional. Genera el token en <a href="https://developers.facebook.com/apps/" target="_blank" rel="noopener">Meta for Developers</a> con el permiso instagram_business_manage_comments. Si está puesto, se usa antes que Apify.</small></label>
+    <p id="keysError" class="error" role="alert"></p>
+    <div class="actions"><button class="primary" type="submit" value="save">Guardar claves</button><button class="quiet" type="submit" value="cancel" formnovalidate>Cancelar</button><button id="dropKeys" class="link" type="button">Borrar claves guardadas</button></div>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>

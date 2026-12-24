@@ -1,0 +1,61 @@
+<!doctype html><meta charset="utf-8"><title>Pruebas</title><pre id="o"></pre>
+<script type="module">
+import * as L from './logic.js';
+import { parsePost, fetchComments } from './fuentes.js';
+let n=0,bad=[];const eq=(a,b,m)=>{n++;a=JSON.stringify(a);b=JSON.stringify(b);if(a!==b)bad.push(`${m}: ${a} ≠ ${b}`)};
+let id=0;const c=(user,text,o={})=>({id:String(++id),platform:'instagram',user,text,date:'2026-01-01T10:00:00Z',reply:false,owner:false,...o});
+eq(L.countMentions(c('ana','@leo @Leo. @mar mail@x.com @ana')),2,'menciones distintas, sin email ni uno mismo');
+eq(L.countMentions(c('ana','@María López @María Ruiz',{platform:'tiktok'})),2,'tiktok nombres visibles');
+const R={mentions:1,replies:false,follow:false,words:'',until:'',exclude:'@Bot'};
+const cs=[c('a','@x hola'),c('b','hola'),c('bot','@x'),c('d','@x',{reply:true}),c('e','@x',{date:'2026-02-01T00:00:00Z'}),c('f','@x',{date:null})];
+eq(L.applyRules(cs,{...R,until:'2026-01-02T00:00'}).map(x=>x.reason),[null,'Faltan etiquetas','Cuenta excluida','Es una respuesta','Fuera de plazo','Sin fecha'],'reglas');
+eq(L.applyRules([c('A','@x'),c('b','@x')],{...R,follow:true},{instagram:new Set(['a'])}).map(x=>x.reason),[null,'No te sigue'],'seguidores');
+eq(L.applyRules([c('a','un DRAGÓN'),c('b','gato')],{...R,mentions:0,words:'dragon, pez'}).map(x=>x.reason),[null,'Sin la palabra pedida'],'palabra');
+const d=[c('a','1'),c('A','2'),c('b','3')];
+eq([L.buildPool(d,true).length,L.buildPool(d,false).length,L.buildPool(d,false,new Set(['instagram:a'])).length],[2,3,1],'papeletas');
+const h=[0,0,0];for(let i=0;i<30000;i++)h[L.randomIndex(3)]++;eq(h.every(x=>x>9500&&x<10500),true,'azar uniforme '+h);
+const t=[c('a','Quiero un baby yoda!!'),c('b','baby Yoda porfa'),c('c','un dragón articulado'),c('d','dragones'),c('e','Dragon de komodo'),c('f','dragón de Komodo @yoda'),c('f','dragon dragon'),c('g','baby yoda')];
+const T=L.findTopics(t);eq(T.slice(0,3).map(x=>[x.key,x.count]),[['dragon',4],['baby yoda',3],['dragon de komodo',2]],'temas');
+eq(T.some(x=>x.key==='yoda'||x.key==='komodo'),false,'sin duplicar palabras de una frase');
+eq(L.findTopics(t,{merges:[['dragon','baby yoda']]})[0].count,7,'unir temas');
+eq(L.findTopics(t,{ignored:['dragon']})[0].key,'baby yoda','ignorar tema');
+eq(L.findTopics(t,{merges:[['dragon','baby yoda']]}).some(x=>['baby','yoda'].includes(x.key)),false,'unir no saca palabras sueltas');
+eq(L.findTopics(t,{ignored:['baby yoda']}).some(x=>/baby|yoda/.test(x.key)),false,'ocultar frase');
+eq([...L.parseFollowers('[{"string_list_data":[{"value":"Ana"}]},{"title":"x","string_list_data":[{"href":"https://www.instagram.com/_u/leo"}]}]')],['ana','leo'],'seguidores instagram');
+eq([...L.parseFollowers('{"Profile":{"Follower List":{"FansList":[{"UserName":"pep"}]},"Following List":{"Following":[{"UserName":"no"}]}}}')],['pep'],'seguidores tiktok');
+eq([...L.parseFollowers('username\n@Ana\nleo,3')],['ana','leo'],'seguidores txt');
+eq(L.parseCommentFile('Usuario;Comentario\r\n@ana;"hola; ""tú"""\r\n','tiktok').map(x=>[x.user,x.text]),[['ana','hola; "tú"']],'csv');
+// ---------- lectura de comentarios, con respuestas simuladas ----------
+const url=u=>{try{const p=parsePost(u);return [p.platform,p.id]}catch(e){return e.message.slice(0,15)}};
+eq(['https://youtube.com/shorts/abcdefghijk?x=1','youtu.be/abcdefghijk','https://www.youtube.com/watch?v=abcdefghijk','https://www.instagram.com/ana/reel/C_1-x/','https://www.tiktok.com/@ana/video/123?q=1'].map(url),
+ [['youtube','abcdefghijk'],['youtube','abcdefghijk'],['youtube','abcdefghijk'],['instagram','C_1-x'],['tiktok','123']],'URLs');
+eq(['https://nottiktok.com/@a/video/1','https://youtube.com.evil.com/shorts/abcdefghijk','','https://vm.tiktok.com/abc'].map(url),['Esta URL no par','Esta URL no par','Esta URL no par','Este es un enla'],'URLs falsas');
+const real=window.fetch;let calls=[];
+const mock=f=>{calls=[];window.fetch=async(u,o={})=>{calls.push([String(u),o]);const [d,s=200]=f(new URL(u),o);return new Response(JSON.stringify(d),{status:s})}};
+const get=async(u,keys,o={})=>{try{const r=await fetchComments({url:u,limit:100,replies:true,...o},keys);return [r.comments.map(c=>[c.user,c.text,c.reply,c.owner]),r.truncated,r.total]}catch(e){return e.message}};
+const yc=(id,ch,t)=>({id,snippet:{authorDisplayName:'@'+id,authorChannelId:{value:ch},textOriginal:t,publishedAt:'2026-01-01T00:00:00Z'}});
+const YT='https://youtube.com/shorts/abcdefghijk';
+mock(u=>[u.pathname.endsWith('/videos')?{items:[{snippet:{channelId:'yo'},statistics:{commentCount:'4'}}]}
+ :u.pathname.endsWith('/comments')?{items:[yc('r1','x','r'),yc('r2','yo','s')]}
+ :u.searchParams.get('pageToken')?{items:[{id:'t2',snippet:{topLevelComment:yc('b','x','dos'),totalReplyCount:0}}]}
+ :{items:[{id:'t1',snippet:{topLevelComment:yc('a','x','uno'),totalReplyCount:2},replies:{comments:[yc('r1','x','r')]}}],nextPageToken:'p2'}]);
+eq(await get(YT,{youtube:'K'}),[[['a','uno',false,false],['r1','r',true,false],['r2','s',true,true],['b','dos',false,false]],false,4],'YouTube');
+eq(calls.every(([u,o])=>!u.includes('key=')&&o.headers['X-Goog-Api-Key']==='K'),true,'clave de YouTube fuera de la URL');
+eq((await get(YT,{youtube:'K'},{limit:1})).slice(1),[true,4],'límite alcanzado');
+mock(()=>[{error:{message:'x',errors:[{reason:'commentsDisabled'}]}},403]);eq(await get(YT,{youtube:'K'}),'Este vídeo tiene los comentarios desactivados.','comentarios desactivados');
+let polls=0;
+const ap=items=>u=>[u.pathname.endsWith('/runs')?{data:{id:'R',status:'READY',defaultDatasetId:'D'}}:u.pathname.includes('actor-runs')?{data:{id:'R',status:++polls%2?'RUNNING':'SUCCEEDED',defaultDatasetId:'D'}}:items];
+mock(ap([{cid:'1',uniqueId:'ana',text:'hola'},{cid:'1',uniqueId:'ana',text:'hola'},{cid:'2',uniqueId:'Leo',text:'ey',repliesToId:'1'}]));
+eq(await get('https://www.tiktok.com/@leo/video/1',{apify:'T'}),[[['ana','hola',false,false],['Leo','ey',true,true]],false,null],'TikTok');
+eq(calls.every(([u,o])=>!u.includes('token')&&o.headers.Authorization==='Bearer T'),true,'token de Apify fuera de la URL');
+mock(ap([{id:'1',ownerUsername:'ana',text:'a',replies:[{id:'2',ownerUsername:'leo',text:'b'}]}]));
+eq(await get('https://www.instagram.com/p/C1/',{apify:'T'}),[[['ana','a',false,false],['leo','b',true,false]],false,null],'Instagram con Apify');
+mock(()=>[{error:{type:'x',message:'mal'}},401]);eq(await get('https://www.tiktok.com/@leo/video/1',{apify:'T'}),'Apify no acepta la clave. Revísala en Conexiones.','clave mala');
+mock(u=>[u.pathname.endsWith('/me')?{username:'yo'}:u.pathname.endsWith('/media')?{data:[{id:'9',permalink:'https://www.instagram.com/reel/C1/',comments_count:2}]}
+ :{data:[{id:'1',username:'ana',text:'a',replies:{data:[{id:'2',username:'yo',text:'b'}]}}]}]);
+eq(await get('https://www.instagram.com/reel/C1/',{instagram:'I'}),[[['ana','a',false,false],['yo','b',true,true]],false,2],'Instagram oficial');
+eq(await get('https://www.instagram.com/p/OTRO/',{instagram:'I'}),'Este post no está en la cuenta de Instagram conectada.','post ajeno');
+eq(await get(YT,{}),'Falta la clave de YouTube. Añádela en Conexiones.','sin clave');
+window.fetch=real;
+o.textContent=bad.length?'FALLOS\n'+bad.join('\n'):`${n} pruebas correctas`;
+</script>
